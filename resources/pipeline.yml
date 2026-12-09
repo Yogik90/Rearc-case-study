@@ -1,0 +1,33 @@
+resources:
+  pipelines:
+    quest_pipeline:
+      name: rearc-quest-bls-population
+      catalog: ${var.catalog}
+      schema: silver            # default schema; datasets publish to bronze/silver/gold/validation by full name
+      serverless: true
+      channel: CURRENT
+      continuous: false         # triggered by the job after ingestion lands new files
+      configuration:
+        quest_catalog: ${var.catalog}
+        quest_landing_root: /Volumes/${var.catalog}/raw/landing
+        q3_series_id: PRS30006032
+        q3_period: Q01
+      libraries:
+        - file:
+            path: ../src/pipeline/01_bronze.py
+        - file:
+            path: ../src/pipeline/02_silver.py
+        - file:
+            path: ../src/pipeline/03_gold_q1_population_stats.sql
+        - file:
+            path: ../src/pipeline/04_gold_q2_series_best_year.py
+        - file:
+            path: ../src/pipeline/05_gold_q3_series_value_with_population.sql
+        - file:
+            path: ../src/pipeline/alternatives/q1_population_stats.py
+        - file:
+            path: ../src/pipeline/alternatives/q2_series_best_year.sql
+        - file:
+            path: ../src/pipeline/alternatives/q3_series_value_with_population.py
+        - file:
+            path: ../src/pipeline/alternatives/parity_checks.py

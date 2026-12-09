@@ -1,0 +1,37 @@
+# Databricks Asset Bundle for the Rearc Data Quest.
+#
+#   databricks bundle validate --var="contact=Your Name <you@example.com>"
+#   databricks bundle deploy   --var="contact=Your Name <you@example.com>"
+#   databricks bundle run quest_job --var="contact=Your Name <you@example.com>"
+#
+# The catalog, schemas and Volume are created once by setup/00_setup.sql rather than
+# by the bundle: in development mode a bundle prefixes schema names (dev_<user>_...),
+# which would break the fixed schema names the pipeline publishes to.
+
+bundle:
+  name: rearc-data-quest
+
+include:
+  - resources/*.yml
+
+variables:
+  catalog:
+    description: Unity Catalog catalog holding the raw/bronze/silver/gold/validation schemas.
+    default: rearc_quest
+  contact:
+    description: Contact sent in the User-Agent on every BLS/DataUSA request, e.g. "Name <email>". Required by BLS policy.
+
+targets:
+  dev:
+    mode: development
+    default: true
+    workspace:
+      host: https://dbc-737bf678-5a6a.cloud.databricks.com
+
+  prod:
+    mode: production
+    # workspace:
+    #   host: https://<your-workspace>.cloud.databricks.com
+    #   root_path: /Workspace/Shared/.bundle/${bundle.name}/${bundle.target}
+    # run_as:
+    #   service_principal_name: <service-principal-application-id>

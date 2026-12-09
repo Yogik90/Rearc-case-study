@@ -1,0 +1,43 @@
+resources:
+  jobs:
+    quest_job:
+      name: rearc-quest-ingest-and-refresh
+      max_concurrent_runs: 1   # the manifest assumes one writer at a time
+
+      # BLS releases at 8:30 AM Eastern; run shortly after on weekdays.
+      # Development mode deploys schedules paused.
+      schedule:
+        quartz_cron_expression: "0 15 9 ? * MON-FRI"
+        timezone_id: America/New_York
+        pause_status: UNPAUSED
+
+      # email_notifications:
+      #   on_failure: [you@example.com]
+
+      tasks:
+        - task_key: ingest_bls
+          environment_key: ingest
+          spark_python_task:
+            python_file: ../src/ingestion/ingest.py
+            parameters: ["--source", "bls", "--catalog", "${var.catalog}", "--contact", "${var.contact}"]
+
+        - task_key: ingest_population
+          environment_key: ingest
+          spark_python_task:
+            python_file: ../src/ingestion/ingest.py
+            parameters: ["--source", "population", "--catalog", "${var.catalog}", "--contact", "${var.contact}"]
+
+        - task_key: refresh_pipeline
+          depends_on:
+            - task_key: ingest_bls
+            - task_key: ingest_population
+          pipeline_task:
+            pipeline_id: ${resources.pipelines.quest_pipeline.id}
+            full_refresh: false
+
+      environments:
+        - environment_key: ingest
+          spec:
+            environment_version: "2"
+            dependencies:
+              - requests

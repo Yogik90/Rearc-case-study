@@ -1,0 +1,3 @@
+requests>=2.31
+pytest>=8
+pyspark==4.0.1   # only for tests/pipeline_logic_check.py (needs Java 17+)
