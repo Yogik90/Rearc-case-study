@@ -97,3 +97,17 @@ estimate in the source) and for 2025–2026. Recent rows:
 | 2024 | -0.7 | 340,110,990 |
 
 Full tables: `rearc_quest.gold.*`, queried by `analysis/answers.sql`.
+
+## Screenshots
+
+| | |
+|---|---|
+| Pipeline graph | [01_pipeline_graph.png](screenshots/01_pipeline_graph.png) |
+| Job run (ingest ∥ ingest → pipeline) | [02_job_run.png](screenshots/02_job_run.png) |
+| Q1 population stats | [03_q1_population_stats.png](screenshots/03_q1_population_stats.png) |
+| Q2 best year per series | [04_q2_series_best_year.png](screenshots/04_q2_series_best_year.png) |
+| Q3 value with population | [05_q3_value_with_population.png](screenshots/05_q3_value_with_population.png) |
+| SQL vs PySpark parity checks | [06_parity_checks.png](screenshots/06_parity_checks.png) |
+| Ingestion manifest (idempotency) | [07_ingestion_manifest.png](screenshots/07_ingestion_manifest.png) |
+
+![Pipeline graph](screenshots/01_pipeline_graph.png)
