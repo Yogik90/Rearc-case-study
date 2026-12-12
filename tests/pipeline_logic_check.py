@@ -11,6 +11,8 @@ Scenarios covered:
   - annual-only series still get a best year (basis = annual_value_only)
   - tie on summed value -> most recent year
   - whitespace-padded headers/values, null key and non-numeric value rows dropped
+  - a file removed at source (manifest status 'removed') is excluded from Silver
+    even though Bronze still holds its rows
   - SQL vs PySpark parity for all three questions
   - negative test: renamed header column must FAIL the update
 
@@ -62,7 +64,7 @@ spark.sparkContext.setLogLevel("ERROR")
 for k, v in {"quest_catalog": CAT, "quest_landing_root": "/Volumes/x/raw/landing",
              "q3_series_id": "PRS30006032", "q3_period": "Q01"}.items():
     spark.conf.set(k, v)
-for s in ("bronze", "silver", "gold", "validation"):
+for s in ("raw", "bronze", "silver", "gold", "validation"):
     spark.sql(f"CREATE DATABASE IF NOT EXISTS {s}")
 
 metrics = {}
@@ -153,6 +155,17 @@ bronze_rows = [(line, f, v, f"/Volumes/x/raw/landing/bls/pr/{f}/{v}/{f}")
 (spark.createDataFrame(bronze_rows, "line STRING, file_name STRING, source_version STRING, source_file STRING")
      .write.mode("overwrite").saveAsTable(f"{CAT}.bronze.bls_pr_raw"))
 
+# Ingestion manifest: pr.class has since been removed at source (ingest.py archived it
+# and set status 'removed'), but its rows are still in append-only Bronze.
+REMOVED_FILE = "pr.class"
+latest = {}
+for f, v in files:
+    latest[f] = max(v, latest.get(f, v))
+(spark.createDataFrame([("bls_pr", f, v, "removed" if f == REMOVED_FILE else "active")
+                        for f, v in latest.items()],
+                       "source STRING, file_name STRING, version STRING, status STRING")
+     .write.mode("overwrite").saveAsTable(f"{CAT}.raw.ingestion_manifest"))
+
 POP = {2013: 316128839, 2014: 318857056, 2015: 321418821, 2016: 323127515,
        2017: 325719178, 2018: 327167439, 2019: 328239523}
 old = {"data": [{"Nation ID": "01000US", "Nation": "United States", "Year": y, "Population": 1} for y in POP]}
@@ -189,6 +202,8 @@ assert (q2["PRS30006012"].best_year, q2["PRS30006012"].summed_value) == (2001, 4
 assert (q2["PRS88888888"].best_year, q2["PRS88888888"].basis) == (2001, "annual_value_only")
 assert q2["PRS30006011"].series_label.startswith("Labor productivity (output per hour) | Manufacturing")
 assert len(q2) == 4
+# Removed at source -> no class decoding, although Bronze still has pr.class rows
+assert all(r.worker_class is None and "All workers" not in r.series_label for r in q2.values())
 q1 = spark.table(f"{CAT}.gold.q1_population_stats").first()
 import statistics as st
 vals = [POP[y] for y in range(2013, 2019)]

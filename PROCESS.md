@@ -22,7 +22,7 @@ against it:
 | New file | Download and land as a new version |
 | Same size + last-modified | Skip without downloading |
 | Listing metadata changed | Download and compare the hash; land only if the bytes changed |
-| Gone from source | Soft delete: move to `_archive/`, status `removed` |
+| Gone from source | Soft delete: move to `_archive/`, status `removed`; Silver stops reading it |
 
 **Immutable landing paths.** Files land at `.../bls/pr/<file>/<version>/<file>`. A changed
 file is therefore a new path, so Auto Loader picks it up as new without
@@ -50,7 +50,11 @@ rejects as column names and which a CSV reader can silently shunt into `_rescued
   **fails** the update; extra trailing columns are tolerated (additive drift).
 - **Latest snapshot only.** Every BLS file is a full snapshot, so Silver reads only the
   latest landed version. That one rule handles additions, BLS's routine revisions of
-  prior quarters, and deletions. `pr.data.0.Current` is a subset of
+  prior quarters, and deleted rows.
+- **Removed files are excluded.** Bronze is append-only, so it still holds the rows of a
+  file BLS has stopped publishing. Silver reads only files the ingestion manifest marks
+  `active`, so a removed file drops out of Silver and Gold on the next update, while
+  Bronze and `_archive/` keep it for audit. `pr.data.0.Current` is a subset of
   `pr.data.1.AllData`, so only AllData is used; unioning both would double count.
 - **Expectations:** expected schema (fail); non-null `series_id`; valid `year`;
   `period` in `Q01`–`Q05`; numeric `value` (drop, counted in the event log).

@@ -8,6 +8,9 @@
 #     revised rows -> new value in the new snapshot (BLS revises prior quarters)
 #     deleted rows -> absent from the new snapshot
 #   Bronze still holds every version for audit / time travel.
+# - A file REMOVED at source is excluded here. Bronze is append-only, so it still has
+#   the removed file's rows; the ingestion manifest is the record of which files the
+#   source currently publishes, and Silver reads only files it marks 'active'.
 # - We use pr.data.1.AllData only. pr.data.0.Current is a subset of it; unioning
 #   both would double count. (Both are still landed in Bronze.)
 # - Column layouts come from BLS's own documentation (pr.txt, sections 4-6). The
@@ -25,6 +28,8 @@ from pyspark.sql.window import Window
 CATALOG = spark.conf.get("quest_catalog")
 BRONZE_BLS = f"{CATALOG}.bronze.bls_pr_raw"
 BRONZE_POPULATION = f"{CATALOG}.bronze.population_raw"
+MANIFEST = f"{CATALOG}.raw.ingestion_manifest"  # written by src/ingestion/ingest.py
+BLS_SOURCE = "bls_pr"                           # ingest.py's source key for the BLS folder
 
 DATA_FILE = "pr.data.1.AllData"
 
@@ -53,14 +58,25 @@ def _latest_version(df):
               .drop("_latest_version"))
 
 
+def _active_at_source(df):
+    """Drop rows of files the ingestion manifest marks as removed at source."""
+    active = (spark.read.table(MANIFEST)
+                   .where((F.col("source") == BLS_SOURCE) & (F.col("status") == "active"))
+                   .select("file_name"))
+    return df.join(active, "file_name", "left_semi")
+
+
 def _parse_bls_file(file_name, columns):
     """Split the latest version of a tab-delimited BLS file into named, trimmed columns.
+
+    Only files still published at source are read (see _active_at_source); a removed
+    file yields no rows.
 
     Adds `schema_ok`: TRUE when the file's own header row starts with the documented
     columns. Rows are matched to the header with a constant-key LEFT join so a file
     with no header row yields schema_ok = FALSE (fails loudly) rather than no rows.
     """
-    raw = spark.read.table(BRONZE_BLS).where(F.col("file_name") == file_name)
+    raw = _active_at_source(spark.read.table(BRONZE_BLS).where(F.col("file_name") == file_name))
     lines = _latest_version(raw).withColumn(
         "fields", F.transform(F.split("line", "\t"), lambda c: F.trim(c))
     )
